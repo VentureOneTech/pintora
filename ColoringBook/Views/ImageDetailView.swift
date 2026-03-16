@@ -2,25 +2,46 @@ import SwiftUI
 import Photos
 
 struct ImageDetailView: View {
-    let imageName: String
+    let images: [String]
     let category: String
+    let startIndex: Int
 
     @EnvironmentObject var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
+    @State private var currentIndex: Int
     @State private var image: UIImage?
     @State private var alertTitle = ""
     @State private var alertMessage = ""
     @State private var showAlert = false
     @State private var savedSuccessfully = false
     @State private var showPaywall = false
+    @State private var dragOffset: CGFloat = 0
+
+    enum SlideDirection {
+        case left, right
+    }
+
+    init(images: [String], category: String, startIndex: Int) {
+        self.images = images
+        self.category = category
+        self.startIndex = startIndex
+        _currentIndex = State(initialValue: startIndex)
+    }
+
+    private var currentImageName: String {
+        images[currentIndex]
+    }
 
     private var accentColor: Color {
         ImageLoader.metadata(for: category)?.accentColor ?? .gray
     }
 
     private var isFree: Bool {
-        purchaseManager.isUnlocked || ContentGating.isImageFree(category: category, imageName: imageName)
+        purchaseManager.isUnlocked || ContentGating.isImageFree(category: category, imageName: currentImageName)
     }
+
+    private var canGoBack: Bool { currentIndex > 0 }
+    private var canGoForward: Bool { currentIndex < images.count - 1 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,10 +50,38 @@ struct ImageDetailView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 8)
 
-            // Zoomable image
-            ZoomableImageView(image: image)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 12)
+            // Image with swipe (screenshot protected)
+            ZStack {
+                SecureImageView(image: image)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+
+                // Lock overlay centered for locked images
+                if !isFree {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(.black.opacity(0.08))
+                        .overlay {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 48, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .padding(24)
+                                .background(.black.opacity(0.4))
+                                .clipShape(Circle())
+                        }
+                        .onTapGesture {
+                            showPaywall = true
+                        }
+                }
+
+                if image == nil {
+                    ProgressView()
+                        .tint(.white.opacity(0.5))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 12)
+            .offset(x: dragOffset)
+            .gesture(swipeGesture)
 
             // Action buttons
             if isFree {
@@ -40,7 +89,6 @@ struct ImageDetailView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 16)
             } else {
-                // Locked state: show unlock button
                 lockedActionBar
                     .padding(.top, 12)
                     .padding(.bottom, 16)
@@ -66,11 +114,9 @@ struct ImageDetailView: View {
             .ignoresSafeArea()
         }
         .overlay {
-            // Success toast
             if savedSuccessfully {
                 VStack {
                     Spacer()
-
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.green)
@@ -98,9 +144,58 @@ struct ImageDetailView: View {
                 .environmentObject(purchaseManager)
         }
         .task {
-            image = ImageLoader.loadDrawing(named: imageName)
+            loadCurrentImage()
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: savedSuccessfully)
+    }
+
+    // MARK: - Swipe Gesture
+
+    private var swipeGesture: some Gesture {
+        DragGesture(minimumDistance: 30)
+            .onChanged { value in
+                // Only allow horizontal drag when not at bounds
+                let translation = value.translation.width
+                if (translation > 0 && !canGoBack) || (translation < 0 && !canGoForward) {
+                    dragOffset = translation * 0.3 // Rubber band effect
+                } else {
+                    dragOffset = translation
+                }
+            }
+            .onEnded { value in
+                let threshold: CGFloat = 80
+                let velocity = value.predictedEndTranslation.width
+
+                if (value.translation.width > threshold || velocity > 300) && canGoBack {
+                    navigateTo(currentIndex - 1, direction: .right)
+                } else if (value.translation.width < -threshold || velocity < -300) && canGoForward {
+                    navigateTo(currentIndex + 1, direction: .left)
+                } else {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        dragOffset = 0
+                    }
+                }
+            }
+    }
+
+    private func navigateTo(_ index: Int, direction: SlideDirection) {
+        let slideOut: CGFloat = direction == .left ? -UIScreen.main.bounds.width : UIScreen.main.bounds.width
+        withAnimation(.easeIn(duration: 0.15)) {
+            dragOffset = slideOut
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            currentIndex = index
+            image = ImageLoader.loadDrawing(named: images[index])
+            dragOffset = direction == .left ? UIScreen.main.bounds.width : -UIScreen.main.bounds.width
+            withAnimation(.easeOut(duration: 0.2)) {
+                dragOffset = 0
+            }
+        }
+    }
+
+    private func loadCurrentImage() {
+        image = ImageLoader.loadDrawing(named: currentImageName)
     }
 
     // MARK: - Top Bar
@@ -120,9 +215,15 @@ struct ImageDetailView: View {
 
             Spacer()
 
-            Text(imageName.uppercased())
-                .font(.system(size: 14, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.6))
+            VStack(spacing: 1) {
+                Text(currentImageName.uppercased())
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.6))
+
+                Text("\(currentIndex + 1) / \(images.count)")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.35))
+            }
 
             Spacer()
 
@@ -207,19 +308,18 @@ struct ImageDetailView: View {
 
     private func printImage() {
         guard let image else { return }
-
         let printController = UIPrintInteractionController.shared
         let printInfo = UIPrintInfo.printInfo()
         printInfo.outputType = .general
-        printInfo.jobName = "\(category) - \(imageName)"
+        printInfo.jobName = "\(category) - \(currentImageName)"
         printController.printInfo = printInfo
         printController.printingItem = image
         printController.present(animated: true)
+        ReviewManager.requestReviewIfNeeded()
     }
 
     private func saveImage() {
         guard let image else { return }
-
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized || status == .limited else {
                 DispatchQueue.main.async {
@@ -229,13 +329,13 @@ struct ImageDetailView: View {
                 }
                 return
             }
-
             PHPhotoLibrary.shared().performChanges({
                 PHAssetChangeRequest.creationRequestForAsset(from: image)
             }) { success, error in
                 DispatchQueue.main.async {
                     if success {
                         savedSuccessfully = true
+                        ReviewManager.requestReviewIfNeeded()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                             savedSuccessfully = false
                         }
@@ -304,6 +404,25 @@ struct GlassActionButton: View {
     }
 }
 
+// MARK: - Small Icon Button (for delete, etc.)
+
+struct SmallIconButton: View {
+    let icon: String
+    let color: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(color)
+                .padding(10)
+                .background(.ultraThinMaterial.opacity(0.6))
+                .clipShape(Circle())
+        }
+    }
+}
+
 // MARK: - Zoomable Image (UIKit wrapper)
 
 struct ZoomableImageView: UIViewRepresentable {
@@ -338,6 +457,7 @@ struct ZoomableImageView: UIViewRepresentable {
         imageView.image = image
         imageView.frame = scrollView.bounds
         scrollView.contentSize = scrollView.bounds.size
+        scrollView.zoomScale = 1.0
         context.coordinator.scrollView = scrollView
     }
 
@@ -369,6 +489,6 @@ struct ZoomableImageView: UIViewRepresentable {
 }
 
 #Preview {
-    ImageDetailView(imageName: "acp_006", category: "florals")
+    ImageDetailView(images: ["animals_0001"], category: "animals", startIndex: 0)
         .environmentObject(PurchaseManager())
 }

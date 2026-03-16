@@ -23,7 +23,9 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string></string>
+		<string>SplashBackground</string>
+		<key>UIImageName</key>
+		<string>SplashIcon</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

@@ -1,78 +1,116 @@
 import SwiftUI
 import UIKit
 
-/// Wraps content in a secure container that prevents screenshots and screen recording.
-/// Uses the UITextField.isSecureTextEntry technique to mark content as protected.
-struct SecureView<Content: View>: UIViewRepresentable {
-    let content: Content
+/// Displays a UIImage inside a screenshot-protected container.
+/// Uses the UITextField.isSecureTextEntry technique — the image is invisible in screenshots/recordings.
+struct SecureImageView: UIViewRepresentable {
+    let image: UIImage?
 
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.backgroundColor = .clear
 
-    func makeUIView(context: Context) -> SecureContainerView {
-        let secureView = SecureContainerView()
-        let hostingController = UIHostingController(rootView: content)
-        hostingController.view.backgroundColor = .clear
-        hostingController.view.translatesAutoresizingMaskIntoConstraints = false
-
-        secureView.setup(hostingView: hostingController.view)
-        context.coordinator.hostingController = hostingController
-
-        return secureView
-    }
-
-    func updateUIView(_ uiView: SecureContainerView, context: Context) {
-        context.coordinator.hostingController?.rootView = content
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
-    class Coordinator {
-        var hostingController: UIHostingController<Content>?
-    }
-}
-
-class SecureContainerView: UIView {
-    private let secureTextField = UITextField()
-
-    func setup(hostingView: UIView) {
-        // The secure text field trick: its secure layer prevents screenshots
-        secureTextField.isSecureTextEntry = true
-        secureTextField.isUserInteractionEnabled = false
-        secureTextField.alpha = 0.01 // Nearly invisible but active
-
-        addSubview(secureTextField)
-        secureTextField.translatesAutoresizingMaskIntoConstraints = false
-
-        // Find the secure container layer created by isSecureTextEntry
-        // and add our content to it
-        if let secureContainer = secureTextField.layer.sublayers?.first?.delegate as? UIView {
-            secureContainer.addSubview(hostingView)
-            NSLayoutConstraint.activate([
-                hostingView.leadingAnchor.constraint(equalTo: leadingAnchor),
-                hostingView.trailingAnchor.constraint(equalTo: trailingAnchor),
-                hostingView.topAnchor.constraint(equalTo: topAnchor),
-                hostingView.bottomAnchor.constraint(equalTo: bottomAnchor)
-            ])
-        } else {
-            // Fallback: just add the view normally
-            addSubview(hostingView)
-            NSLayoutConstraint.activate([
-                hostingView.leadingAnchor.constraint(equalTo: leadingAnchor),
-                hostingView.trailingAnchor.constraint(equalTo: trailingAnchor),
-                hostingView.topAnchor.constraint(equalTo: topAnchor),
-                hostingView.bottomAnchor.constraint(equalTo: bottomAnchor)
-            ])
-        }
+        let textField = UITextField()
+        textField.isSecureTextEntry = true
+        textField.isUserInteractionEnabled = false
+        textField.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(textField)
 
         NSLayoutConstraint.activate([
-            secureTextField.centerXAnchor.constraint(equalTo: centerXAnchor),
-            secureTextField.centerYAnchor.constraint(equalTo: centerYAnchor),
-            secureTextField.widthAnchor.constraint(equalToConstant: 1),
-            secureTextField.heightAnchor.constraint(equalToConstant: 1)
+            textField.topAnchor.constraint(equalTo: container.topAnchor),
+            textField.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            textField.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            textField.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         ])
+
+        // The secure text field creates a hidden container view — add our image view to it
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .clear
+        imageView.clipsToBounds = true
+        imageView.tag = 200
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+
+        // White background view that will be sized to match the actual image
+        let whiteBackground = UIView()
+        whiteBackground.backgroundColor = .white
+        whiteBackground.layer.cornerRadius = 12
+        whiteBackground.clipsToBounds = true
+        whiteBackground.tag = 201
+        whiteBackground.translatesAutoresizingMaskIntoConstraints = false
+
+        let targetView: UIView
+        if let secureContainer = textField.subviews.first {
+            targetView = secureContainer
+        } else {
+            targetView = container
+        }
+
+        targetView.addSubview(whiteBackground)
+        targetView.addSubview(imageView)
+
+        NSLayoutConstraint.activate([
+            imageView.topAnchor.constraint(equalTo: container.topAnchor),
+            imageView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            imageView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        ])
+
+        // White background is centered and sized by the coordinator based on actual image rect
+        let cx = whiteBackground.centerXAnchor.constraint(equalTo: container.centerXAnchor)
+        let cy = whiteBackground.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+        let w = whiteBackground.widthAnchor.constraint(equalToConstant: 0)
+        let h = whiteBackground.heightAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([cx, cy, w, h])
+
+        context.coordinator.imageView = imageView
+        context.coordinator.whiteBackground = whiteBackground
+        context.coordinator.container = container
+        context.coordinator.bgWidthConstraint = w
+        context.coordinator.bgHeightConstraint = h
+        imageView.image = image
+
+        return container
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.imageView?.image = image
+        // Layout the white background to match the image's actual displayed rect
+        DispatchQueue.main.async {
+            context.coordinator.updateBackgroundSize()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    class Coordinator {
+        weak var imageView: UIImageView?
+        weak var whiteBackground: UIView?
+        weak var container: UIView?
+        var bgWidthConstraint: NSLayoutConstraint?
+        var bgHeightConstraint: NSLayoutConstraint?
+
+        func updateBackgroundSize() {
+            guard let imageView, let image = imageView.image else {
+                bgWidthConstraint?.constant = 0
+                bgHeightConstraint?.constant = 0
+                return
+            }
+
+            let viewSize = imageView.bounds.size
+            guard viewSize.width > 0, viewSize.height > 0 else { return }
+
+            let imageSize = image.size
+            let widthRatio = viewSize.width / imageSize.width
+            let heightRatio = viewSize.height / imageSize.height
+            let scale = min(widthRatio, heightRatio)
+
+            let displayedWidth = imageSize.width * scale
+            let displayedHeight = imageSize.height * scale
+
+            bgWidthConstraint?.constant = displayedWidth
+            bgHeightConstraint?.constant = displayedHeight
+            whiteBackground?.layer.cornerRadius = 12
+        }
     }
 }

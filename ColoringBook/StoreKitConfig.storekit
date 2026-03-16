@@ -1,0 +1,33 @@
+{
+  "identifier" : "8A3B2C1D",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "F1A2B3C4",
+      "localizations" : [
+        {
+          "description" : "Unlock all coloring pages, unlimited AI creations, and remove all restrictions.",
+          "displayName" : "Unlock Everything",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.diamand.coloringbook.unlockall",
+      "referenceName" : "Unlock Everything",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 2,
+    "minor" : 0
+  }
+}

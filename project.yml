@@ -5,6 +5,15 @@ options:
     iOS: "16.0"
   developmentLanguage: en
 
+schemes:
+  ColoringBook:
+    build:
+      targets:
+        ColoringBook: all
+    run:
+      config: Debug
+      storeKitConfiguration: ColoringBook/StoreKitConfig.storekit
+
 targets:
   ColoringBook:
     type: application
@@ -17,21 +26,22 @@ targets:
     resources:
       - path: ColoringBook/Resources
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.coloringbook.app
+      PRODUCT_BUNDLE_IDENTIFIER: com.diamand.coloringbook
+      DEVELOPMENT_TEAM: 3RD3H8LL62
       INFOPLIST_FILE: ColoringBook/Info.plist
       SWIFT_VERSION: "5.9"
       IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+      ENABLE_USER_SCRIPT_SANDBOXING: true
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     entitlements:
       path: ColoringBook/ColoringBook.entitlements
-      properties:
-        com.apple.developer.in-app-payments:
-          - merchant.com.coloringbook.app
     info:
       path: ColoringBook/Info.plist
       properties:
         NSPhotoLibraryAddUsageDescription: "This app needs access to save images to your photo library."
         UILaunchScreen:
-          UIColorName: ""
+          UIColorName: SplashBackground
+          UIImageName: SplashIcon
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:

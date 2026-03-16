@@ -10,6 +10,9 @@ struct CategoryView: View {
     @State private var selectedIndices: Set<Int> = []
     @State private var selectedDrawing: DrawingDestination?
     @State private var showPaywall = false
+    @State private var imageViewCount = 0
+    @State private var showUpgradeBanner = false
+    @State private var bannerDismissed = false
 
     private let columns = [
         GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)
@@ -38,6 +41,14 @@ struct CategoryView: View {
 
             // Images grid
             ScrollView(showsIndicators: false) {
+                // Upgrade banner (after 3 image views, once per session, free users only)
+                if showUpgradeBanner && !bannerDismissed && !purchaseManager.isUnlocked {
+                    upgradeBanner
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 12)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(Array(images.enumerated()), id: \.offset) { index, imageName in
                         let isFree = purchaseManager.isUnlocked || ContentGating.isImageFree(category: category, imageName: imageName)
@@ -79,14 +90,92 @@ struct CategoryView: View {
             .ignoresSafeArea()
         }
         .fullScreenCover(item: $selectedDrawing) { dest in
-            ImageDetailView(imageName: dest.imageName, category: dest.category)
-                .environmentObject(purchaseManager)
+            ImageDetailView(
+                images: images,
+                category: dest.category,
+                startIndex: images.firstIndex(of: dest.imageName) ?? 0
+            )
+            .environmentObject(purchaseManager)
         }
         .sheet(isPresented: $showPaywall) {
             PaywallSheet()
                 .environmentObject(purchaseManager)
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isSelecting)
+    }
+
+    // MARK: - Upgrade Banner
+
+    private var upgradeBanner: some View {
+        Button {
+            showPaywall = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [.yellow, .orange],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Unlock all \(ContentGating.totalImageCount())+ images")
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("Plus unlimited AI creations")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+
+                Spacer()
+
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        bannerDismissed = true
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(6)
+                        .background(.white.opacity(0.1))
+                        .clipShape(Circle())
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.ultraThinMaterial.opacity(0.7))
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.6, green: 0.3, blue: 1.0).opacity(0.2),
+                                    Color(red: 0.4, green: 0.4, blue: 1.0).opacity(0.1)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                }
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.2), .white.opacity(0.05)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
+            )
+        }
     }
 
     // MARK: - Header
@@ -208,8 +297,8 @@ struct CategoryView: View {
     // MARK: - Actions
 
     private func handleTap(index: Int, imageName: String, isFree: Bool) {
-        if !isFree {
-            showPaywall = true
+        if isSelecting && !isFree {
+            // Can't select locked images
             return
         }
 
@@ -223,6 +312,12 @@ struct CategoryView: View {
             }
         } else {
             selectedDrawing = DrawingDestination(imageName: imageName, category: category)
+            imageViewCount += 1
+            if imageViewCount >= 3 && !bannerDismissed && !purchaseManager.isUnlocked {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                    showUpgradeBanner = true
+                }
+            }
         }
     }
 
@@ -259,6 +354,7 @@ struct CategoryView: View {
         printController.printInfo = printInfo
         printController.printingItems = imagesToPrint
         printController.present(animated: true)
+        ReviewManager.requestReviewIfNeeded()
     }
 }
 
@@ -299,17 +395,18 @@ struct GlassDrawingCard: View {
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
-            // Lock overlay for premium images
+            // Lock overlay for premium images (light so user can still see the image)
             if isLocked {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.black.opacity(0.15))
-                    .overlay {
+                    .fill(.black.opacity(0.05))
+                    .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.7))
-                            .padding(10)
-                            .background(.black.opacity(0.35))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .padding(6)
+                            .background(.black.opacity(0.4))
                             .clipShape(Circle())
+                            .padding(8)
                     }
             }
             // Selection overlay

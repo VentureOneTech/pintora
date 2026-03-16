@@ -25,3 +25,6 @@ build/
 
 # Zip exports
 categorias_zip/
+ColoringBook.xcodeproj/
+ColoringBook 2.xcodeproj/
+coloring_library_1bit/

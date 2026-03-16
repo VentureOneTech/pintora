@@ -71,8 +71,10 @@ struct MeshBackground: View {
 
 struct ContentView: View {
     @EnvironmentObject var purchaseManager: PurchaseManager
+    @EnvironmentObject var creationsManager: UserCreationsManager
     @State private var selectedCategory: String?
     @State private var showPaywall = false
+    @State private var showCreateYourOwn = false
 
     private let columns = [
         GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 16)
@@ -86,6 +88,13 @@ struct ContentView: View {
                     headerView
                         .padding(.top, 30)
                         .padding(.bottom, 30)
+
+                    // Create Your Own card
+                    CreateYourOwnCard {
+                        showCreateYourOwn = true
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 18)
 
                     // Categories grid
                     LazyVGrid(columns: columns, spacing: 18) {
@@ -113,6 +122,11 @@ struct ContentView: View {
                     images: ImageLoader.categoryImages[category] ?? []
                 )
                 .environmentObject(purchaseManager)
+            }
+            .fullScreenCover(isPresented: $showCreateYourOwn) {
+                CreateYourOwnView()
+                    .environmentObject(creationsManager)
+                    .environmentObject(purchaseManager)
             }
             .sheet(isPresented: $showPaywall) {
                 PaywallSheet()
@@ -343,7 +357,95 @@ struct CardPressStyle: ButtonStyle {
     }
 }
 
+// MARK: - Create Your Own Card
+
+struct CreateYourOwnCard: View {
+    let action: () -> Void
+
+    @State private var animateGlow = false
+
+    private let accentColor = Color(red: 0.95, green: 0.6, blue: 0.2)
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                // Icon
+                ZStack {
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [accentColor.opacity(0.4), .clear],
+                                center: .center,
+                                startRadius: 0,
+                                endRadius: 30
+                            )
+                        )
+                        .frame(width: 56, height: 56)
+
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [accentColor, .purple],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .scaleEffect(animateGlow ? 1.05 : 0.95)
+                        .animation(
+                            .easeInOut(duration: 1.5).repeatForever(autoreverses: true),
+                            value: animateGlow
+                        )
+                }
+
+                // Text
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Create Your Own")
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+
+                    Text("AI-generated coloring pages")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+
+                Spacer()
+
+                // Arrow
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(accentColor)
+                    .padding(10)
+                    .background(accentColor.opacity(0.2))
+                    .clipShape(Circle())
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .background(.ultraThinMaterial.opacity(0.8))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [accentColor.opacity(0.4), .white.opacity(0.05), .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: accentColor.opacity(0.3), radius: 20, x: 0, y: 10)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(CardPressStyle())
+        .onAppear {
+            animateGlow = true
+        }
+    }
+}
+
 #Preview {
     ContentView()
         .environmentObject(PurchaseManager())
+        .environmentObject(UserCreationsManager())
 }

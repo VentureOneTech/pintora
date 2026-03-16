@@ -66,6 +66,7 @@ struct PaywallSheet: View {
             // Benefits
             VStack(alignment: .leading, spacing: 12) {
                 benefitRow(icon: "paintpalette.fill", text: "All categories unlocked", color: .pink)
+                benefitRow(icon: "wand.and.stars", text: "Unlimited AI-generated images", color: .orange)
                 benefitRow(icon: "printer.fill", text: "Print any image", color: .blue)
                 benefitRow(icon: "square.and.arrow.down.fill", text: "Save to gallery", color: .green)
                 benefitRow(icon: "infinity", text: "One-time purchase, forever", color: .purple)
@@ -176,13 +177,13 @@ struct PaywallSheetModifier: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 16.4, *) {
             content
-                .presentationDetents([.height(520)])
+                .presentationDetents([.height(560)])
                 .presentationDragIndicator(.hidden)
                 .presentationBackground(bgColor)
                 .presentationCornerRadius(24)
         } else {
             content
-                .presentationDetents([.height(520)])
+                .presentationDetents([.height(560)])
                 .presentationDragIndicator(.hidden)
         }
     }
