@@ -1,0 +1,38 @@
+name: ColoringBook
+options:
+  bundleIdPrefix: com.coloringbook
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: en
+
+targets:
+  ColoringBook:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: ColoringBook
+        excludes:
+          - "Base.lproj/**"
+    resources:
+      - path: ColoringBook/Resources
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.coloringbook.app
+      INFOPLIST_FILE: ColoringBook/Info.plist
+      SWIFT_VERSION: "5.9"
+      IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    info:
+      path: ColoringBook/Info.plist
+      properties:
+        NSPhotoLibraryAddUsageDescription: "This app needs access to save images to your photo library."
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
