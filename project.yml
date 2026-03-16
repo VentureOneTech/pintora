@@ -21,6 +21,11 @@ targets:
       INFOPLIST_FILE: ColoringBook/Info.plist
       SWIFT_VERSION: "5.9"
       IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    entitlements:
+      path: ColoringBook/ColoringBook.entitlements
+      properties:
+        com.apple.developer.in-app-payments:
+          - merchant.com.coloringbook.app
     info:
       path: ColoringBook/Info.plist
       properties:
@@ -29,8 +34,6 @@ targets:
           UIColorName: ""
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

@@ -4,25 +4,23 @@ struct CategoryView: View {
     let category: String
     let images: [String]
 
+    @EnvironmentObject var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
     @State private var isSelecting = false
     @State private var selectedIndices: Set<Int> = []
     @State private var selectedDrawing: DrawingDestination?
+    @State private var showPaywall = false
 
     private let columns = [
-        GridItem(.flexible(), spacing: 14),
-        GridItem(.flexible(), spacing: 14)
+        GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)
     ]
 
     private var accentColor: Color {
-        switch category {
-        case "florals": return Color(red: 1.0, green: 0.4, blue: 0.6)
-        case "geometricals": return Color(red: 0.3, green: 0.6, blue: 1.0)
-        case "mandalas": return Color(red: 0.7, green: 0.4, blue: 1.0)
-        case "zentangles": return Color(red: 0.2, green: 0.8, blue: 0.8)
-        case "animals": return Color(red: 1.0, green: 0.6, blue: 0.2)
-        default: return .gray
-        }
+        ImageLoader.metadata(for: category)?.accentColor ?? .gray
+    }
+
+    private var freeCount: Int {
+        ContentGating.freeImageCount(for: category)
     }
 
     var body: some View {
@@ -42,14 +40,17 @@ struct CategoryView: View {
             ScrollView(showsIndicators: false) {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(Array(images.enumerated()), id: \.offset) { index, imageName in
+                        let isFree = purchaseManager.isUnlocked || ContentGating.isImageFree(category: category, imageName: imageName)
+
                         GlassDrawingCard(
                             imageName: imageName,
                             isSelected: selectedIndices.contains(index),
                             isSelecting: isSelecting,
+                            isLocked: !isFree,
                             accentColor: accentColor
                         )
                         .onTapGesture {
-                            handleTap(index: index, imageName: imageName)
+                            handleTap(index: index, imageName: imageName, isFree: isFree)
                         }
                     }
                 }
@@ -79,6 +80,11 @@ struct CategoryView: View {
         }
         .fullScreenCover(item: $selectedDrawing) { dest in
             ImageDetailView(imageName: dest.imageName, category: dest.category)
+                .environmentObject(purchaseManager)
+        }
+        .sheet(isPresented: $showPaywall) {
+            PaywallSheet()
+                .environmentObject(purchaseManager)
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isSelecting)
     }
@@ -101,13 +107,19 @@ struct CategoryView: View {
             Spacer()
 
             VStack(spacing: 2) {
-                Text(category.capitalized)
+                Text(ImageLoader.metadata(for: category)?.displayName ?? category.capitalized)
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
 
-                Text("\(images.count) drawings")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.5))
+                if purchaseManager.isUnlocked {
+                    Text("\(images.count) drawings")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                } else {
+                    Text("\(freeCount) of \(images.count) free")
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
             }
 
             Spacer()
@@ -143,7 +155,7 @@ struct CategoryView: View {
             Button {
                 toggleSelectAll()
             } label: {
-                Text(selectedIndices.count == images.count ? "Deselect All" : "Select All")
+                Text(selectedIndices.count == selectableCount ? "Deselect All" : "Select All")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -178,9 +190,29 @@ struct CategoryView: View {
         .padding(.bottom, 8)
     }
 
+    // MARK: - Helpers
+
+    /// Number of images that can be selected (only free ones, unless unlocked)
+    private var selectableCount: Int {
+        if purchaseManager.isUnlocked { return images.count }
+        return images.enumerated().filter { index, name in
+            ContentGating.isImageFree(category: category, imageName: name)
+        }.count
+    }
+
+    private func isSelectableIndex(_ index: Int) -> Bool {
+        if purchaseManager.isUnlocked { return true }
+        return ContentGating.isImageFree(category: category, imageName: images[index])
+    }
+
     // MARK: - Actions
 
-    private func handleTap(index: Int, imageName: String) {
+    private func handleTap(index: Int, imageName: String, isFree: Bool) {
+        if !isFree {
+            showPaywall = true
+            return
+        }
+
         if isSelecting {
             withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
                 if selectedIndices.contains(index) {
@@ -201,10 +233,15 @@ struct CategoryView: View {
 
     private func toggleSelectAll() {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-            if selectedIndices.count == images.count {
+            if selectedIndices.count == selectableCount {
                 selectedIndices.removeAll()
             } else {
-                selectedIndices = Set(0..<images.count)
+                // Only select free images
+                selectedIndices = Set(
+                    images.enumerated()
+                        .filter { isSelectableIndex($0.offset) }
+                        .map(\.offset)
+                )
             }
         }
     }
@@ -239,66 +276,81 @@ struct GlassDrawingCard: View {
     let imageName: String
     var isSelected: Bool = false
     var isSelecting: Bool = false
+    var isLocked: Bool = false
     var accentColor: Color = .blue
 
     @State private var image: UIImage?
 
     var body: some View {
         Group {
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                } else {
-                    Color.clear
-                        .aspectRatio(1.0, contentMode: .fit)
-                        .overlay {
-                            ProgressView()
-                                .tint(.white.opacity(0.5))
-                        }
-                }
-            }
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay {
-                // Selection overlay
-                if isSelecting && isSelected {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(accentColor.opacity(0.2))
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if isSelecting {
-                    ZStack {
-                        Circle()
-                            .fill(isSelected ? accentColor : .white.opacity(0.2))
-                            .frame(width: 26, height: 26)
-
-                        if isSelected {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Color.clear
+                    .aspectRatio(1.0, contentMode: .fit)
+                    .overlay {
+                        ProgressView()
+                            .tint(.white.opacity(0.5))
                     }
-                    .padding(8)
-                }
             }
-            .overlay(
+        }
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            // Lock overlay for premium images
+            if isLocked {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(
-                        isSelected ? accentColor : .white.opacity(0.1),
-                        lineWidth: isSelected ? 2.5 : 0.5
-                    )
-            )
-            .shadow(color: .black.opacity(0.3), radius: 8, x: 0, y: 4)
-            .scaleEffect(isSelected ? 0.96 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
-            .task {
-                image = ImageLoader.loadDrawing(named: imageName)
+                    .fill(.black.opacity(0.15))
+                    .overlay {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.7))
+                            .padding(10)
+                            .background(.black.opacity(0.35))
+                            .clipShape(Circle())
+                    }
             }
+            // Selection overlay
+            else if isSelecting && isSelected {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(accentColor.opacity(0.2))
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if isSelecting && !isLocked {
+                ZStack {
+                    Circle()
+                        .fill(isSelected ? accentColor : .white.opacity(0.2))
+                        .frame(width: 26, height: 26)
+
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .padding(8)
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(
+                    isSelected ? accentColor : .white.opacity(0.1),
+                    lineWidth: isSelected ? 2.5 : 0.5
+                )
+        )
+        .shadow(color: .black.opacity(0.3), radius: 8, x: 0, y: 4)
+        .scaleEffect(isSelected ? 0.96 : 1.0)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
+        .task {
+            image = ImageLoader.loadDrawing(named: imageName)
+        }
     }
 }
 
 #Preview {
     CategoryView(category: "florals", images: ImageLoader.categoryImages["florals"] ?? [])
+        .environmentObject(PurchaseManager())
 }

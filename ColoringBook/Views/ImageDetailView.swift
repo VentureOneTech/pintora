@@ -5,22 +5,21 @@ struct ImageDetailView: View {
     let imageName: String
     let category: String
 
+    @EnvironmentObject var purchaseManager: PurchaseManager
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
     @State private var alertTitle = ""
     @State private var alertMessage = ""
     @State private var showAlert = false
     @State private var savedSuccessfully = false
+    @State private var showPaywall = false
 
     private var accentColor: Color {
-        switch category {
-        case "florals": return Color(red: 1.0, green: 0.4, blue: 0.6)
-        case "geometricals": return Color(red: 0.3, green: 0.6, blue: 1.0)
-        case "mandalas": return Color(red: 0.7, green: 0.4, blue: 1.0)
-        case "zentangles": return Color(red: 0.2, green: 0.8, blue: 0.8)
-        case "animals": return Color(red: 1.0, green: 0.6, blue: 0.2)
-        default: return .gray
-        }
+        ImageLoader.metadata(for: category)?.accentColor ?? .gray
+    }
+
+    private var isFree: Bool {
+        purchaseManager.isUnlocked || ContentGating.isImageFree(category: category, imageName: imageName)
     }
 
     var body: some View {
@@ -36,9 +35,16 @@ struct ImageDetailView: View {
                 .padding(.horizontal, 12)
 
             // Action buttons
-            actionButtons
-                .padding(.top, 12)
-                .padding(.bottom, 16)
+            if isFree {
+                actionButtons
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
+            } else {
+                // Locked state: show unlock button
+                lockedActionBar
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
+            }
         }
         .background {
             ZStack {
@@ -87,6 +93,10 @@ struct ImageDetailView: View {
         } message: {
             Text(alertMessage)
         }
+        .sheet(isPresented: $showPaywall) {
+            PaywallSheet()
+                .environmentObject(purchaseManager)
+        }
         .task {
             image = ImageLoader.loadDrawing(named: imageName)
         }
@@ -122,7 +132,7 @@ struct ImageDetailView: View {
         .padding(.horizontal, 20)
     }
 
-    // MARK: - Action Buttons
+    // MARK: - Action Buttons (Free)
 
     private var actionButtons: some View {
         HStack(spacing: 16) {
@@ -141,6 +151,54 @@ struct ImageDetailView: View {
             ) {
                 saveImage()
             }
+        }
+        .padding(.horizontal, 30)
+    }
+
+    // MARK: - Locked Action Bar
+
+    private var lockedActionBar: some View {
+        Button {
+            showPaywall = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.open.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                Text("Unlock to Print & Save")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background(
+                ZStack {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.6, green: 0.3, blue: 1.0),
+                                    Color(red: 0.4, green: 0.4, blue: 1.0)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ).opacity(0.5)
+                        )
+                }
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.3), .white.opacity(0.05)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
+            )
+            .shadow(color: Color.purple.opacity(0.4), radius: 12, x: 0, y: 6)
         }
         .padding(.horizontal, 30)
     }
@@ -312,4 +370,5 @@ struct ZoomableImageView: UIViewRepresentable {
 
 #Preview {
     ImageDetailView(imageName: "acp_006", category: "florals")
+        .environmentObject(PurchaseManager())
 }

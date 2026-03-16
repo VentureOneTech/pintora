@@ -70,11 +70,12 @@ struct MeshBackground: View {
 // MARK: - Content View
 
 struct ContentView: View {
+    @EnvironmentObject var purchaseManager: PurchaseManager
     @State private var selectedCategory: String?
+    @State private var showPaywall = false
 
     private let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
+        GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 16)
     ]
 
     var body: some View {
@@ -89,7 +90,10 @@ struct ContentView: View {
                     // Categories grid
                     LazyVGrid(columns: columns, spacing: 18) {
                         ForEach(ImageLoader.categories, id: \.self) { category in
-                            GlassCategoryCard(category: category) {
+                            GlassCategoryCard(
+                                category: category,
+                                isUnlocked: purchaseManager.isUnlocked
+                            ) {
                                 selectedCategory = category
                             }
                         }
@@ -108,12 +112,42 @@ struct ContentView: View {
                     category: category,
                     images: ImageLoader.categoryImages[category] ?? []
                 )
+                .environmentObject(purchaseManager)
+            }
+            .sheet(isPresented: $showPaywall) {
+                PaywallSheet()
+                    .environmentObject(purchaseManager)
             }
         }
     }
 
     private var headerView: some View {
         VStack(spacing: -4) {
+            // Restore button row
+            HStack {
+                Spacer()
+                if !purchaseManager.isUnlocked {
+                    Button {
+                        showPaywall = true
+                    } label: {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [.yellow, .orange],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .padding(10)
+                            .background(.ultraThinMaterial.opacity(0.6))
+                            .clipShape(Circle())
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+
             Text("COLORING")
                 .font(.system(size: 36, weight: .black, design: .rounded))
                 .foregroundStyle(
@@ -150,34 +184,33 @@ extension String: @retroactive Identifiable {
 
 struct GlassCategoryCard: View {
     let category: String
+    let isUnlocked: Bool
     let action: () -> Void
 
     @State private var coverImage: UIImage?
+
+    private var meta: CategoryMetadata? {
+        ImageLoader.metadata(for: category)
+    }
 
     private var imageCount: Int {
         ImageLoader.categoryImages[category]?.count ?? 0
     }
 
     private var accentColor: Color {
-        switch category {
-        case "florals": return Color(red: 1.0, green: 0.4, blue: 0.6)
-        case "geometricals": return Color(red: 0.3, green: 0.6, blue: 1.0)
-        case "mandalas": return Color(red: 0.7, green: 0.4, blue: 1.0)
-        case "zentangles": return Color(red: 0.2, green: 0.8, blue: 0.8)
-        case "animals": return Color(red: 1.0, green: 0.6, blue: 0.2)
-        default: return .gray
-        }
+        meta?.accentColor ?? .gray
     }
 
     private var categoryIcon: String {
-        switch category {
-        case "florals": return "leaf.fill"
-        case "geometricals": return "hexagon.fill"
-        case "mandalas": return "circle.hexagongrid.fill"
-        case "zentangles": return "scribble.variable"
-        case "animals": return "pawprint.fill"
-        default: return "paintbrush.fill"
-        }
+        meta?.icon ?? "paintbrush.fill"
+    }
+
+    private var isFullyLocked: Bool {
+        !isUnlocked && ContentGating.isCategoryFullyLocked(category)
+    }
+
+    private var freeCount: Int {
+        ContentGating.freeImageCount(for: category)
     }
 
     var body: some View {
@@ -211,13 +244,47 @@ struct GlassCategoryCard: View {
                         )
                         .frame(height: 60)
                     }
+
+                    // Lock badge for fully locked categories
+                    if isFullyLocked {
+                        VStack {
+                            HStack {
+                                Spacer()
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(7)
+                                    .background(.black.opacity(0.5))
+                                    .clipShape(Circle())
+                                    .padding(8)
+                            }
+                            Spacer()
+                        }
+                    }
+                    // "X free" badge for partially free categories
+                    else if !isUnlocked && freeCount > 0 && freeCount < imageCount {
+                        VStack {
+                            HStack {
+                                Spacer()
+                                Text("\(freeCount) free")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(.black.opacity(0.5))
+                                    .clipShape(Capsule())
+                                    .padding(8)
+                            }
+                            Spacer()
+                        }
+                    }
                 }
                 .frame(height: 150)
 
                 // Glass info bar
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(category.capitalized)
+                        Text(meta?.displayName ?? category.capitalized)
                             .font(.system(size: 15, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
 
@@ -278,4 +345,5 @@ struct CardPressStyle: ButtonStyle {
 
 #Preview {
     ContentView()
+        .environmentObject(PurchaseManager())
 }
