@@ -110,7 +110,7 @@ struct CreateYourOwnView: View {
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
 
-                Text(dailyLimitText)
+                Text(limitText)
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.5))
             }
@@ -135,13 +135,13 @@ struct CreateYourOwnView: View {
         .padding(.horizontal, 20)
     }
 
-    private var dailyLimitText: String {
+    private var limitText: String {
         if purchaseManager.isUnlocked {
             return "Unlimited creations"
         } else if creationsManager.canCreate {
-            return "1 free creation available today"
+            return "Free creations available"
         } else {
-            return "Come back tomorrow or unlock for unlimited"
+            return "Unlock for unlimited creations"
         }
     }
 

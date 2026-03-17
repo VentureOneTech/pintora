@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Security
 
 struct UserCreation: Codable, Identifiable {
     let id: UUID
@@ -7,6 +8,58 @@ struct UserCreation: Codable, Identifiable {
     let createdAt: Date
     let filename: String
 }
+
+// MARK: - Keychain Helper
+
+private enum KeychainHelper {
+    private static let service = "com.diamand.coloringbook"
+
+    static func getInt(key: String) -> Int {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+
+        guard status == errSecSuccess,
+              let data = result as? Data,
+              let string = String(data: data, encoding: .utf8),
+              let value = Int(string) else {
+            return 0
+        }
+        return value
+    }
+
+    static func setInt(key: String, value: Int) {
+        let data = String(value).data(using: .utf8)!
+
+        // Try to update first
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key
+        ]
+        let attributes: [String: Any] = [
+            kSecValueData as String: data
+        ]
+
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+
+        if status == errSecItemNotFound {
+            // Add new item
+            var newItem = query
+            newItem[kSecValueData as String] = data
+            SecItemAdd(newItem as CFDictionary, nil)
+        }
+    }
+}
+
+// MARK: - UserCreationsManager
 
 @MainActor
 class UserCreationsManager: ObservableObject {
@@ -17,7 +70,8 @@ class UserCreationsManager: ObservableObject {
 
     private let fileManager = FileManager.default
     private let metadataFile = "creations.json"
-    private let lastCreationKey = "lastCreationDate"
+    private static let generationsKeychainKey = "totalGenerations"
+    private static let freeGenerationLimit = 3
 
     private var creationsDirectory: URL {
         let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -47,12 +101,8 @@ class UserCreationsManager: ObservableObject {
         if isUnlocked {
             canCreate = true
         } else {
-            // Free users: 1 per day
-            guard let lastDate = UserDefaults.standard.object(forKey: lastCreationKey) as? Date else {
-                canCreate = true
-                return
-            }
-            canCreate = !Calendar.current.isDateInToday(lastDate)
+            let total = KeychainHelper.getInt(key: Self.generationsKeychainKey)
+            canCreate = total < Self.freeGenerationLimit
         }
     }
 
@@ -91,10 +141,11 @@ class UserCreationsManager: ObservableObject {
         creations.insert(creation, at: 0)
         saveMetadata()
 
-        // Only apply daily limit for free users
+        // Track total generations for free users (persists across reinstalls)
         if !isUnlocked {
-            UserDefaults.standard.set(Date(), forKey: lastCreationKey)
-            canCreate = false
+            let total = KeychainHelper.getInt(key: Self.generationsKeychainKey) + 1
+            KeychainHelper.setInt(key: Self.generationsKeychainKey, value: total)
+            canCreate = total < Self.freeGenerationLimit
         }
 
         previewImage = nil

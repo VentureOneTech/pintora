@@ -20,7 +20,7 @@ enum GeminiError: LocalizedError {
 struct GeminiImageGenerator {
     // API key (free tier Gemini)
     private static var apiKey: String {
-        let parts = ["AIza", "SyA3", "uBwg", "hjIl", "HtSk", "UMiJ-SUnOnojNrb_hnE"]
+        let parts = ["AIza", "SyD-", "csmD", "bSV5", "Vvqi", "0eXTnFDSMqpSqRKxNn4"]
         return parts.joined()
     }
 
