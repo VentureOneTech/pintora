@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 class PurchaseManager: ObservableObject {
-    nonisolated static let productID = "com.diamand.coloringbook.unlockall"
+    nonisolated static let productID = "com.diamand.pintora.unlockall"
 
     @Published var isUnlocked: Bool = false
     @Published var product: Product?
@@ -12,8 +12,7 @@ class PurchaseManager: ObservableObject {
     private var transactionListener: Task<Void, Never>?
 
     init() {
-        // Check cached state first for instant UI
-        isUnlocked = UserDefaults.standard.bool(forKey: "com.diamand.coloringbook.unlocked")
+        isUnlocked = UserDefaults.standard.bool(forKey: "com.diamand.pintora.unlocked")
 
         transactionListener = listenForTransactions()
 
@@ -116,7 +115,7 @@ class PurchaseManager: ObservableObject {
 
     private func unlock() {
         isUnlocked = true
-        UserDefaults.standard.set(true, forKey: "com.diamand.coloringbook.unlocked")
+        UserDefaults.standard.set(true, forKey: "com.diamand.pintora.unlocked")
     }
 
     var displayPrice: String {

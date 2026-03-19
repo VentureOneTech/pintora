@@ -1,0 +1,14 @@
+🚀 INSTRUÇÕES PARA RODAR O APP:
+
+1. O projeto está aberto no Xcode
+2. No Xcode, selecione um simulador (ex: iPhone 15) no topo
+3. Pressione ⌘+R (ou clique no botão ▶️ Play)
+4. O app vai compilar e abrir automaticamente no simulador
+
+OU use este comando no terminal:
+xcodebuild -project ColoringBook.xcodeproj -scheme ColoringBook -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 15' build && open -a Simulator
+
+Se ainda travar, tente:
+- Limpar o build: ⌘+Shift+K no Xcode
+- Recompilar: ⌘+B
+- Rodar novamente: ⌘+R

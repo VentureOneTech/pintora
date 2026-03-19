@@ -12,9 +12,15 @@ struct CreateYourOwnView: View {
     @State private var creationToDelete: UserCreation?
     @State private var showDeleteConfirm = false
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)
-    ]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var columns: [GridItem] {
+        if sizeClass == .regular {
+            return [GridItem(.adaptive(minimum: 250, maximum: 350), spacing: 18)]
+        } else {
+            return [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)]
+        }
+    }
 
     private let accentColor = Color(red: 0.95, green: 0.6, blue: 0.2)
 

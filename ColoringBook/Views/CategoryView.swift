@@ -14,9 +14,15 @@ struct CategoryView: View {
     @State private var showUpgradeBanner = false
     @State private var bannerDismissed = false
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)
-    ]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var columns: [GridItem] {
+        if sizeClass == .regular {
+            return [GridItem(.adaptive(minimum: 250, maximum: 350), spacing: 18)]
+        } else {
+            return [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)]
+        }
+    }
 
     private var accentColor: Color {
         ImageLoader.metadata(for: category)?.accentColor ?? .gray

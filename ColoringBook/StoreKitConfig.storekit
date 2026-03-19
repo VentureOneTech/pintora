@@ -15,7 +15,7 @@
           "locale" : "en_US"
         }
       ],
-      "productID" : "com.diamand.coloringbook.unlockall",
+      "productID" : "com.diamand.pintora.unlockall",
       "referenceName" : "Unlock Everything",
       "type" : "NonConsumable"
     }

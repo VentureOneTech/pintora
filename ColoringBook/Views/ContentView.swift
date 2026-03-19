@@ -76,9 +76,17 @@ struct ContentView: View {
     @State private var showPaywall = false
     @State private var showCreateYourOwn = false
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 16)
-    ]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var columns: [GridItem] {
+        if sizeClass == .regular {
+            // iPad: bigger cards, 2 per row
+            return [GridItem(.adaptive(minimum: 300, maximum: 500), spacing: 20)]
+        } else {
+            // iPhone: original layout
+            return [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 16)]
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -86,8 +94,8 @@ struct ContentView: View {
                 VStack(spacing: 0) {
                     // Header
                     headerView
-                        .padding(.top, 30)
-                        .padding(.bottom, 30)
+                        .padding(.top, 20)
+                        .padding(.bottom, 16)
 
                     // Create Your Own card
                     CreateYourOwnCard {
@@ -136,11 +144,19 @@ struct ContentView: View {
     }
 
     private var headerView: some View {
-        VStack(spacing: -4) {
-            // Restore button row
-            HStack {
-                Spacer()
-                if !purchaseManager.isUnlocked {
+        ZStack {
+            // Logo centered
+            if let logoImage = UIImage(named: "pintora_logo") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "pintora_logo", ofType: "png") ?? "") {
+                Image(uiImage: logoImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 32)
+            }
+
+            // Crown button on the right
+            if !purchaseManager.isUnlocked {
+                HStack {
+                    Spacer()
                     Button {
                         showPaywall = true
                     } label: {
@@ -159,32 +175,9 @@ struct ContentView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 8)
-
-            Text("COLORING")
-                .font(.system(size: 36, weight: .black, design: .rounded))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [.white, .white.opacity(0.8)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-
-            Text("BOOK")
-                .font(.system(size: 36, weight: .black, design: .rounded))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.7, green: 0.5, blue: 1.0),
-                            Color(red: 0.4, green: 0.6, blue: 1.0)
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
         }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
     }
 }
 
@@ -201,7 +194,12 @@ struct GlassCategoryCard: View {
     let isUnlocked: Bool
     let action: () -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var coverImage: UIImage?
+
+    private var imageHeight: CGFloat {
+        sizeClass == .regular ? 260 : 150
+    }
 
     private var meta: CategoryMetadata? {
         ImageLoader.metadata(for: category)
@@ -236,11 +234,11 @@ struct GlassCategoryCard: View {
                         Image(uiImage: coverImage)
                             .resizable()
                             .scaledToFill()
-                            .frame(height: 150)
+                            .frame(height: imageHeight)
                             .clipped()
                     } else {
                         accentColor.opacity(0.3)
-                            .frame(height: 150)
+                            .frame(height: imageHeight)
                             .overlay {
                                 Image(systemName: categoryIcon)
                                     .font(.system(size: 40))
@@ -293,7 +291,7 @@ struct GlassCategoryCard: View {
                         }
                     }
                 }
-                .frame(height: 150)
+                .frame(height: imageHeight)
 
                 // Glass info bar
                 HStack {

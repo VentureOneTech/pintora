@@ -6,7 +6,7 @@ options:
   developmentLanguage: en
 
 schemes:
-  ColoringBook:
+  Pintora:
     build:
       targets:
         ColoringBook: all
@@ -26,7 +26,8 @@ targets:
     resources:
       - path: ColoringBook/Resources
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.diamand.coloringbook
+      PRODUCT_BUNDLE_IDENTIFIER: com.diamand.pintora
+      PRODUCT_NAME: Pintora
       DEVELOPMENT_TEAM: 3RD3H8LL62
       INFOPLIST_FILE: ColoringBook/Info.plist
       SWIFT_VERSION: "5.9"
@@ -38,6 +39,7 @@ targets:
     info:
       path: ColoringBook/Info.plist
       properties:
+        CFBundleDisplayName: Pintora
         NSPhotoLibraryAddUsageDescription: "This app needs access to save images to your photo library."
         UILaunchScreen:
           UIColorName: SplashBackground
